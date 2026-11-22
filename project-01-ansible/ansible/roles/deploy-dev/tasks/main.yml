@@ -1,0 +1,64 @@
+- name: Set timezone to UTC
+  timezone:
+    name: Etc/UTC
+
+- name: Set hostname
+  command: hostnamectl set-hostname {{ inventory_hostname }}
+
+- name: Add hostname
+  lineinfile:
+    path: /etc/hosts
+    regexp: '^127\.0\.0\.1'
+    line: "127.0.0.1 {{ inventory_hostname }} localhost"
+    owner: root
+    group: root
+    mode: 0644
+
+- name: Add hostname
+  lineinfile:
+    path: /etc/hosts
+    regexp: '^127\.0\.1\.1'
+    line: "127.0.0.1 {{ inventory_hostname }} localhost"
+    owner: root
+    group: root
+    mode: 0644
+
+- name: Install necessary tools
+  apt:
+    name:
+      - vim
+      - sudo
+      - wget
+      - curl
+      - nginx
+    state: latest
+    update_cache: true
+
+
+##########################################################################
+
+- name: Create Directory
+  file:
+    path: /opt/project1
+    state: directory
+
+- name: Print "{{ playbook_dir }}"
+  debug:
+    msg: The directory is "{{ playbook_dir }}"
+
+- name: Synchronize entire repository to remote
+  ansible.posix.synchronize:
+    src: /builds/milad/test3
+    dest: /opt/project1
+
+- name: Copy index.html to web server
+  copy:
+    src: /builds/milad/test3/index.html
+    dest: /var/www/html/index.html
+
+- name: Run build_script on server
+  shell:
+    cmd: cd "/opt/project1/test3" && bash build_script.sh
+
+
+
