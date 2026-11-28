@@ -1,0 +1,61 @@
+variables:
+  IMAGE_NAME: app
+  REGISTRY_USER: admin
+  REGISTRY_URL: docker.anisa.local
+
+stages:
+  - build
+  - deploy-dev
+  - deploy-prod
+
+build:
+  stage: build
+  image: docker
+  script:
+    - docker login -u "$REGISTRY_USER" -p "$REGISTRY_PASSWORD" $REGISTRY_URL
+    - docker build -t $REGISTRY_URL/$IMAGE_NAME:$CI_PIPELINE_ID .
+    - docker push $REGISTRY_URL/$IMAGE_NAME:$CI_PIPELINE_ID
+
+    # - docker tag docker.anisa.local/$IMAGE_NAME:$CI_PIPELINE_ID front.example.com/frontend:$CI_PIPELINE_ID
+    # - docker push front.example.com/frontend:$CI_PIPELINE_ID
+
+deploy-dev:
+  stage: deploy-dev
+  before_script:
+    - mkdir -p ~/.ssh
+    - echo "$DEPLOYER_PRIVATE_KEY" >> ~/.ssh/id_ed25519
+    - chmod 600 ~/.ssh/id_ed25519
+    - echo -e "Host *\n\tStrictHostKeyChecking no\n\n" > ~/.ssh/config
+  script:
+    - unset DOCKER_HOST
+    - docker context create my-swarm --docker "host=ssh://milad@192.168.122.40"
+    - docker context use my-swarm
+    - docker node ls # optional
+    - docker stack rm $IMAGE_NAME
+    - sed -i "s/latest/$CI_PIPELINE_ID/g" docker-compose.yml
+    - cat docker-compose.yml # optional
+    - docker stack deploy -c docker-compose.yml $IMAGE_NAME
+  needs:
+    - build
+  retry: 2
+
+deploy-prod:
+  stage: deploy-prod
+  before_script:
+    - mkdir -p ~/.ssh
+    - echo "$DEPLOYER_PRIVATE_KEY" >> ~/.ssh/id_ed25519
+    - chmod 600 ~/.ssh/id_ed25519
+    - echo -e "Host *\n\tStrictHostKeyChecking no\n\n" > ~/.ssh/config
+  script:
+    - unset DOCKER_HOST
+    - docker context create my-swarm --docker "host=ssh://milad@192.168.122.40"
+    - docker context use my-swarm
+    - docker node ls # optional
+    - docker stack rm $IMAGE_NAME
+    - sed -i "s/latest/$CI_PIPELINE_ID/g" docker-compose.yml
+    - cat docker-compose.yml # optional
+    - docker stack deploy -c docker-compose.yml $IMAGE_NAME
+  needs:
+    - build
+  retry: 2
+  when: manual

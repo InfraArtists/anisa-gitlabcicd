@@ -1,0 +1,16 @@
+version: "3.8"
+
+services:
+  web:
+    image: ${IMAGE}
+    ports:
+      - "${PORT}:80"
+    deploy:
+      replicas: 3
+      update_config:
+        parallelism: 1
+        order: start-first
+        failure_action: rollback
+      rollback_config:
+        parallelism: 0
+
