@@ -1,0 +1,92 @@
+# ConfigMap
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: devops-website
+  namespace: dev
+  labels:
+    name: devops-website
+    instance: devops-website
+data:
+  API_URL: "https://api.devops-website.com"
+  APP_NAME: "DevOps Website"
+  APP_URL: "https://devops-website.com"
+---
+# Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: devops-website
+  namespace: dev
+  labels:
+    name: devops-website
+    instance: devops-website
+spec:
+  type: ClusterIP
+  ports:
+    - port: 80
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    name: devops-website
+    instance: devops-website
+---
+# Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devops-website
+  namespace: dev
+  labels:
+    name: devops-website
+    instance: devops-website
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      name: devops-website
+      instance: devops-website
+  template:
+    metadata:
+      labels:
+        name: devops-website
+        instance: devops-website
+    spec:
+      containers:
+        - name: devops-website
+          image: 9350733512/devops-website:latest
+          envFrom:
+            - configMapRef:
+                name: devops-website
+          env:
+            - name: CLIENT_URL
+              value: "https://client.devops-website.com"
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+---
+# Ingress
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: devops-website
+  namespace: dev
+  labels:
+    name: devops-website
+    instance: devops-website
+spec:
+  # ingressClassName: nginx 
+  rules:
+    - host: devops-website.com
+      http:
+        paths:
+          - pathType: Prefix
+            path: /
+            backend:
+              service:
+                name: devops-website
+                port:
+                  number: 80
+

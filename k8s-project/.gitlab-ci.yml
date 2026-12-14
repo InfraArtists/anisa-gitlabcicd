@@ -1,0 +1,69 @@
+variables:
+  IMAGE_NAME: devops-website
+  DOCKERHUB_USER: 9350733512
+
+
+stages:
+  - build-dev
+  - deploy-dev
+  - build-prod
+  - deploy-prod
+
+build-dev:
+  stage: build-dev
+  image: docker:latest
+  script:
+    - docker login -u "$DOCKERHUB_USER" -p "$DOCKERHUB_PASSWORD"
+    - docker build -t 9350733512/$IMAGE_NAME:$CI_PIPELINE_ID .
+    - docker push 9350733512/$IMAGE_NAME:$CI_PIPELINE_ID
+  only:
+    - dev
+
+# Deploy to dev environment
+deploy-dev:
+  stage: deploy-dev
+  image: dtzar/helm-kubectl:4.3
+
+  script:
+    - mkdir -p ~/.kube
+    - chmod 700 ~/.kube
+    - echo "$KUBECONFIG_DEV" > ~/.kube/config
+    - sed -i "s/latest/$CI_PIPELINE_ID/g" deployment/dev/deploy.yaml
+    - kubectl -n dev apply -f deployment/dev/deploy.yaml
+  only:
+    - dev
+  needs:
+    - build-dev
+
+######################### PROD #########################
+
+build-prod:
+  stage: build-prod
+  image: docker:latest
+  script:
+    - docker login -u "$DOCKERHUB_USER" -p "$DOCKERHUB_PASSWORD"
+    - docker build -t 9350733512/$IMAGE_NAME:$CI_COMMIT_TAG .
+    - docker push 9350733512/$IMAGE_NAME:$CI_COMMIT_TAG
+  only:
+    - main
+    - tags
+
+# Deploy to prod environment
+deploy-prod:
+  stage: deploy-prod
+  image: dtzar/helm-kubectl:4.3
+
+  script:
+    - mkdir -p ~/.kube
+    - chmod 700 ~/.kube
+    - echo "$KUBECONFIG_PROD" > ~/.kube/config
+    - sed -i "s/latest/$CI_COMMIT_TAG/g" deployment/prod/deploy.yaml
+    - kubectl -n prod apply -f deployment/prod/deploy.yaml
+  only:
+    - main
+    - tags
+  needs:
+    - build-prod
+  when: manual
+
+

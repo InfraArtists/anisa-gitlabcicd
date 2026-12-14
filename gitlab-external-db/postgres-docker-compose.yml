@@ -1,0 +1,16 @@
+version: '3.8'
+services:
+  postgres:
+    image: postgres:18.4
+    container_name: postgres
+    restart: always
+    hostname: postgres
+    volumes:
+      - /data/postgres:/var/lib/postgresql
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: S3cretPass
+      POSTGRES_DB: gitlabhq_production # SET exactly the same name
+
