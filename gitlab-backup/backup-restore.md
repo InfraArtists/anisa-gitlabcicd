@@ -68,6 +68,6 @@ docker exec -it <name of container> gitlab-ctl start
 
 docker restart <name of container>
 
-# Check GitLab
+# Check GitLab (Optional)
 docker exec -it <name of container> gitlab-rake gitlab:check SANITIZE=true
 ```
