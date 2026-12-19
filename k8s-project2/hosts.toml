@@ -1,0 +1,43 @@
+# containerd: pull from docker.anisa.local over HTTP (the registry has no SSL).
+#
+# Copy this file to EVERY Kubernetes node, at exactly this path:
+#   /etc/containerd/certs.d/docker.anisa.local/hosts.toml
+#   
+#   sudo mkdir -p /etc/containerd/certs.d/docker.anisa.local
+#   sudo cp hosts.toml /etc/containerd/certs.d/docker.anisa.local/hosts.toml
+#
+#   The name must be "hosts.toml" (with s). "host.toml" is ignored.
+#
+# 1. /etc/hosts on every node (the node must resolve the registry name):
+#      192.168.122.13 docker.anisa.local
+#
+# 2. /etc/containerd/config.toml: containerd must read /etc/containerd/certs.d.
+#    A config made with "containerd config default" has config_path = '' (empty),
+#    and then certs.d is ignored. Check:
+#      grep -n config_path /etc/containerd/config.toml
+#
+#    containerd 2.x: change BOTH lines from '' to the path:
+#      [plugins.'io.containerd.cri.v1.images'.registry]
+#        config_path = '/etc/containerd/certs.d'
+#
+#      [plugins.'io.containerd.transfer.v1.local']
+#        config_path = '/etc/containerd/certs.d'
+#
+#    containerd 1.7:
+#      [plugins."io.containerd.grpc.v1.cri".registry]
+#        config_path = "/etc/containerd/certs.d"
+#
+#    Then restart containerd (running pods keep running):
+#      sudo systemctl restart containerd
+#
+#    After that, changes to hosts.toml need no restart: it is read on every pull.
+#
+# Test on a node:
+#   sudo crictl pull docker.anisa.local/go-webapp:<tag>
+#   (or without crictl:  sudo ctr -n k8s.io images pull --hosts-dir /etc/containerd/certs.d docker.anisa.local/go-webapp:<tag>)
+
+server = "http://docker.anisa.local"
+
+[host."http://docker.anisa.local"]
+  capabilities = ["pull", "resolve"]
+

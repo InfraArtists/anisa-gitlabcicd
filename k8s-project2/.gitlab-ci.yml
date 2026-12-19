@@ -1,0 +1,115 @@
+workflow:
+  rules:
+    - if: $CI_COMMIT_BRANCH == "dev"
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/ # eg: v1.0.0
+      variables:
+        IMAGE_TAG: $CI_COMMIT_TAG
+
+variables:
+  REGISTRY: docker.anisa.local
+  REGISTRY_USER: admin
+  IMAGE_TAG: $CI_COMMIT_SHORT_SHA
+  IMAGE: docker.anisa.local/go-webapp:$IMAGE_TAG
+
+stages:
+  - test
+  - build
+  - docker
+  - deploy
+
+test:
+  stage: test
+  image: golang:1.26
+  script:
+    - go vet ./...
+    - go test -v ./...
+
+build:
+  stage: build
+  image: golang:1.26
+  script:
+    - CGO_ENABLED=0 go build -o webapp .
+  artifacts:
+    paths:
+      - webapp
+    expire_in: 1 hour
+
+docker:
+  stage: docker
+  image: docker
+  script:
+    - echo "$REGISTRY_PASSWORD" | docker login -u "$REGISTRY_USER" --password-stdin $REGISTRY
+    - docker build -t $IMAGE .
+    - docker push $IMAGE
+  rules:
+    - if: $CI_COMMIT_BRANCH == "dev"
+    - if: $CI_COMMIT_TAG
+
+.kube:
+  stage: deploy
+  image: dtzar/helm-kubectl:4.3
+  before_script:
+    - mkdir -p ~/.kube
+    - chmod 700 ~/.kube
+    - echo "$KUBE_CONFIG" > ~/.kube/config
+
+
+.deploy:
+  extends: .kube
+  script:
+    - sed -i "s|IMAGE_PLACEHOLDER|$IMAGE|g" deploy/deployment.yaml
+    - kubectl -n $NAMESPACE apply -f deploy/
+    - kubectl -n $NAMESPACE rollout status deployment/go-webapp --timeout=60s
+
+.rollback:
+  extends: .kube
+  script:
+    - kubectl -n $NAMESPACE rollout undo deployment/go-webapp
+    - kubectl -n $NAMESPACE rollout status deployment/go-webapp --timeout=60s
+
+########################### DEPLOY DEV
+deploy_dev:
+  extends: .deploy
+  stage: deploy
+  variables:
+    NAMESPACE: dev
+  rules:
+    - if: $CI_COMMIT_BRANCH == "dev"
+
+rollback_dev:
+  extends: .rollback
+  needs:
+    - deploy_dev
+  stage: deploy
+  variables:
+    NAMESPACE: dev
+  rules:
+    - if: $CI_COMMIT_BRANCH == "dev"
+      when: manual
+      allow_failure: true
+
+
+############################ DEPLOY PROD
+deploy_prod:
+  extends: .deploy
+  stage: deploy
+  variables:
+    NAMESPACE: prod
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: manual
+      allow_failure: true
+
+
+rollback_prod:
+  extends: .rollback
+  needs:
+    - deploy_prod
+  stage: deploy
+  variables:
+    NAMESPACE: prod
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: manual
+      allow_failure: true
